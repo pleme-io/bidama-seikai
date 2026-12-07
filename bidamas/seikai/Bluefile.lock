@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "bluefile_b3": "b3:a3ee4e50380e707468bd686c9866cce02a1dc9fce3320dfc8cff661964fcf430",
+  "manifest": {
+    "schema": 1,
+    "name": "seikai",
+    "version": "0.1.0",
+    "needs": {
+      "kyohi": "^0.1.0",
+      "retsu": "^0.1.0"
+    },
+    "when": "anytime",
+    "sources": {},
+    "packages": [],
+    "runs": {},
+    "tools": [],
+    "checks": {},
+    "apps": {},
+    "catalog": null,
+    "reach": []
+  },
+  "sources": {}
+}
