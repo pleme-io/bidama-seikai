@@ -1,0 +1,5 @@
+flow-attempt: test-generation-v1 2026-12-08 parse-refused 1159
+flow-attempt: test-generation-v1 2026-12-08 accepted 1147
+flow-accepted: test-generation-v1 1
+flow-total: test-generation-v1 2
+flow-cost-per-landed-micros: test-generation-v1 2306
