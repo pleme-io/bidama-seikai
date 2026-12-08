@@ -11,22 +11,42 @@ compared without division, exactly as heni compares caught ratios; the
 ratchet row a corpus commits names both counts, so a change that grades
 worse than the row it replaces fails.
 
-    ok?(corpus([eval_task("b3:a", "prompt", "contract", :accepted)])) #=> true
+    ok?(corpus([eval_task("b3:a", "prompt", "contract", :accepted, :human)])) #=> true
 """
 
 use("kyohi", [:refusal])
 use("retsu", %i[count_where is_empty size])
 
-record eval_task(task_b3, prompt, contract, gold_verdict)
+record eval_task(task_b3, prompt, contract, gold_verdict, gold_kind)
 record golden(rows, refusals)
 record score(agreed, total, misses)
+
+@doc """
+gold_kinds: the closed set a gold verdict stands on: a mechanical gate's
+outcome (:mechanical, free and immediate) or a human's judgment (:human,
+scarce and gold). The kind is carried, never mixed.
+
+    gold_kinds #=> %i[mechanical human]
+"""
+def gold_kinds()
+  %i[mechanical human]
+end
+
+@doc """
+gold_kind?: whether `k` is one of `seikai::gold_kinds`.
+
+    gold_kind?(:mechanical) #=> true
+"""
+def gold_kind?(k)
+  k == :mechanical or k == :human
+end
 
 @doc """
 refusals_of: The refusals a list of candidate rows carries: one per task
 hash that appears twice, and one per row whose gold verdict is nil. A task
 without an answer does not grade, and a task graded twice is not one task.
 
-    size(refusals_of([eval_task("b3:a", "p", "c", nil)])) #=> 1
+    size(refusals_of([eval_task("b3:a", "p", "c", nil, :human)])) #=> 1
 """
 def refusals_of(rows)
   second(
@@ -39,6 +59,13 @@ def refusals_of(rows)
               refusal(
                 :seikai_unlabeled,
                 "task #{t.task_b3} carries no gold verdict; unlabeled tasks do not grade"
+              )
+            ]
+          elsif not gold_kind?(t.gold_kind)
+            [
+              refusal(
+                :seikai_bad_kind,
+                "task #{t.task_b3} carries gold kind #{to_s(t.gold_kind)}; a gold is mechanical or human"
               )
             ]
           else
@@ -65,7 +92,7 @@ corpus: The golden set from candidate rows, with every refusal carried as
 data in the kyohi shape. Two ways a row does not become an answer: its hash
 is already taken, or no human verdict stands behind it.
 
-    size(corpus([eval_task("b3:a", "p", "c", :accepted), eval_task("b3:a", "p", "c", :rejected)]).refusals) #=> 1
+    size(corpus([eval_task("b3:a", "p", "c", :accepted, :human), eval_task("b3:a", "p", "c", :rejected, :human)]).refusals) #=> 1
 """
 def corpus(rows)
   golden(rows, refusals_of(rows))
@@ -86,7 +113,7 @@ scored: A run graded against the golden set. Results is a map from task
 hash to the verdict the run gave it; a task the run never answered, or
 answered differently from its gold verdict, is a miss by name.
 
-    scored(corpus([eval_task("b3:a", "p", "c", :accepted)]), {}).total #=> 1
+    scored(corpus([eval_task("b3:a", "p", "c", :accepted, :human)]), {}).total #=> 1
 """
 def scored(g, results)
   rows = g.rows
@@ -140,15 +167,19 @@ test "an empty corpus is ok and scores zero over zero"
 end
 
 test "a duplicate hash and an unlabelled task each refuse as data"
-  t = eval_task("b3:a", "p", "c", :accepted)
+  t = eval_task("b3:a", "p", "c", :accepted, :human)
   assert size(corpus([t, t]).refusals) == 1
-  assert size(corpus([eval_task("b3:b", "p", "c", nil)]).refusals) == 1
+  assert size(corpus([eval_task("b3:b", "p", "c", nil, :human)]).refusals) == 1
+  assert size(
+    corpus([eval_task("b3:z", "p", "c", :pass, :guessed)]).refusals
+  ) == 1
+  assert ok?(corpus([eval_task("b3:m", "p", "c", :pass, :mechanical)])) == true
   assert ok?(corpus([t, t])) == false
 end
 
 test "scoring counts agreement and names every miss"
-  a = eval_task("b3:a", "p", "c", :accepted)
-  b = eval_task("b3:b", "p", "c", :rejected)
+  a = eval_task("b3:a", "p", "c", :accepted, :human)
+  b = eval_task("b3:b", "p", "c", :rejected, :human)
   g = corpus([a, b])
   s = scored(g, assoc(assoc({}, "b3:a", :accepted), "b3:b", :accepted))
   assert s.agreed == 1
@@ -157,8 +188,8 @@ test "scoring counts agreement and names every miss"
 end
 
 test "the identity: a run that answers every gold verdict scores total agreement"
-  a = eval_task("b3:a", "p", "c", :accepted)
-  b = eval_task("b3:b", "p", "c", :rejected)
+  a = eval_task("b3:a", "p", "c", :accepted, :human)
+  b = eval_task("b3:b", "p", "c", :rejected, :human)
   g = corpus([a, b])
   r = reduce((acc, t) -> assoc(acc, t.task_b3, t.gold_verdict), {}, g.rows)
   s = scored(g, r)
