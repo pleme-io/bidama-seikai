@@ -1,11 +1,12 @@
 {
   "schema": 1,
-  "bluefile_b3": "b3:a3ee4e50380e707468bd686c9866cce02a1dc9fce3320dfc8cff661964fcf430",
+  "bluefile_b3": "b3:103b2aef372fbfb7308040f896ec9055757df831abd5e673c57d3306b868577f",
   "manifest": {
     "schema": 1,
     "name": "seikai",
     "version": "0.1.0",
     "needs": {
+      "heni": "^0.1.0",
       "kyohi": "^0.1.0",
       "retsu": "^0.1.0"
     },

@@ -11,11 +11,12 @@ compared without division, exactly as heni compares caught ratios; the
 ratchet row a corpus commits names both counts, so a change that grades
 worse than the row it replaces fails.
 
-    ok?(corpus([eval_task("b3:a", "prompt", "contract", :accepted, :human)])) #=> true
+    clean?(corpus([eval_task("b3:a", "prompt", "contract", :accepted, :human)])) #=> true
 """
 
-use("kyohi", [:refusal])
-use("retsu", %i[count_where is_empty size])
+use("heni")
+use("kyohi", %i[clean? refusal])
+use("retsu", %i[count_where size])
 
 record eval_task(task_b3, prompt, contract, gold_verdict, gold_kind)
 record golden(rows, refusals)
@@ -99,16 +100,6 @@ def corpus(rows)
 end
 
 @doc """
-ok?: whether every candidate row became an answer: no duplicates, nothing
-unlabeled.
-
-    ok?(corpus([])) #=> true
-"""
-def ok?(g)
-  is_empty(g.refusals)
-end
-
-@doc """
 scored: A run graded against the golden set. Results is a map from task
 hash to the verdict the run gave it; a task the run never answered, or
 answered differently from its gold verdict, is a miss by name.
@@ -129,18 +120,17 @@ end
 
 @doc """
 fell?: whether a measured agreement fell below the recorded one, compared
-without division; a corpus whose tasks all vanished fell too. The same
-arithmetic heni uses for caught ratios: cross-multiplied counts, never
-ratios of counts.
+without division; a corpus whose tasks all vanished fell too. The arithmetic
+is heni's, for caught ratios: cross-multiplied counts, never ratios of
+counts. This word only maps seikai's score records onto heni's counts.
 
     fell?(score(3, 3, []), score(2, 3, [])) #=> true
 """
 def fell?(baseline, measured)
-  if measured.total == 0
-    baseline.total > 0
-  else
-    measured.agreed * baseline.total < baseline.agreed * measured.total
-  end
+  heni::fell?(
+    {caught: baseline.agreed, total: baseline.total},
+    {caught: measured.agreed, total: measured.total}
+  )
 end
 
 @doc """
@@ -161,7 +151,7 @@ end
 
 test "an empty corpus is ok and scores zero over zero"
   g = corpus([])
-  assert ok?(g) == true
+  assert clean?(g) == true
   s = scored(g, {})
   assert s == score(0, 0, [])
 end
@@ -173,8 +163,9 @@ test "a duplicate hash and an unlabelled task each refuse as data"
   assert size(
     corpus([eval_task("b3:z", "p", "c", :pass, :guessed)]).refusals
   ) == 1
-  assert ok?(corpus([eval_task("b3:m", "p", "c", :pass, :mechanical)])) == true
-  assert ok?(corpus([t, t])) == false
+  assert clean?(corpus([eval_task("b3:m", "p", "c", :pass, :mechanical)])) ==
+    true
+  assert clean?(corpus([t, t])) == false
 end
 
 test "scoring counts agreement and names every miss"
