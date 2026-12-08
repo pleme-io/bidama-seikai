@@ -34,12 +34,13 @@ def gold_kinds()
 end
 
 @doc """
-gold_kind?: whether `k` is one of `seikai::gold_kinds`.
+gold_kind?: whether `k` is one of `seikai::gold_kinds`, through the
+builtin `member?`.
 
     gold_kind?(:mechanical) #=> true
 """
 def gold_kind?(k)
-  k == :mechanical or k == :human
+  member?(k, gold_kinds)
 end
 
 @doc """

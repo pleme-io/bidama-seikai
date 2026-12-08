@@ -10,9 +10,10 @@ this corpus the grader of gates and cheap judges, not of human judgment.
 The prompts live in /tmp/ergo-pilot2/<task>-prompt.txt at run time and are
 summarized in docs/ROUNDS-2026-12-07.md; the hash names the task for reruns.
 
-    seikai::ok?(pilot2) #=> true
+    clean?(pilot2) #=> true
 """
 
+use("kyohi", [:clean?])
 use("retsu", [:size])
 use("seikai", %i[corpus eval_task])
 
@@ -94,7 +95,7 @@ def pilot2()
 end
 
 test "the pilot-2 corpus is ok and carries only mechanical gold"
-  assert seikai::ok?(pilot2)
+  assert clean?(pilot2)
   assert size(pilot2.rows) == 10
   assert every?((t) -> t.gold_kind == :mechanical, pilot2.rows)
 end
