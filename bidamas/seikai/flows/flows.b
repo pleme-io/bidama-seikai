@@ -12,6 +12,13 @@ contract; a gate change bumps the version, never silently.
 
 use("retsu", [:size])
 
+@doc """
+flow: a factory flow's contract: its id and version, what triggers it, the
+input it takes, the organs it traverses, the gates that dispose and what it
+lands.
+
+    flow(:x, 1, :manual, [], [], [], []).version #=> 1
+"""
 record flow(id, version, trigger, input_shape, organs, gate_set, output_shape)
 
 @doc """
@@ -53,6 +60,11 @@ test "the first standing flow declares its full contract"
   assert f.version == 1
   assert size(f.gate_set) == 3
   assert member?(:mutant_killed, f.gate_set)
+end
+
+test "the organs of a flow are its declared organs in order"
+  assert organs_of(test_generation_v1) == %i[sodan heni tesuto]
+  assert organs_of(flow(:x, 1, :manual, [], [], [], [])) == []
 end
 
 test "a flow record carries its output shape"

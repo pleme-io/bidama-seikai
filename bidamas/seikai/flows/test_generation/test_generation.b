@@ -13,10 +13,31 @@ docs/FACTORY-RUN-1.md).
 """
 
 use("deeta", [:get_or])
+use("kansuu", [:constantly])
 use("retsu", [:size])
 
+@doc """
+mutant: the fault a test must kill: the doc and source of the function under
+test, and the text that names the fault.
+
+    mutant("d", "s", "f").fault_text #=> "f"
+"""
 record mutant(doc_text, source_text, fault_text)
+
+@doc """
+attempt: one priced flow attempt: the junction, the model and tier that
+answered, the verdict, the cost in micro-dollars and the latency.
+
+    attempt("test-generation", "none", :none, :refused, 0, 0).verdict #=> :refused
+"""
 record attempt(junction, model, tier, verdict, cost_micros, latency_ms)
+
+@doc """
+outcome: one flow turn's result: the candidate test, nil when refused, beside
+its attempt row.
+
+    outcome(nil, attempt("j", "m", :none, :refused, 0, 0)).candidate #=> nil
+"""
 record outcome(candidate, row)
 
 @doc """
@@ -48,7 +69,7 @@ and return the candidate beside its priced attempt row. A refused
 transport answers a nil candidate and a `:refused` row; the caller's gates
 decide the rest.
 
-    generate_test(stub_refused, "pkg", mutant("d", "s", "f")).candidate #=> nil
+    generate_test(constantly(nil), "pkg", mutant("d", "s", "f")).candidate #=> nil
 """
 def generate_test(transport, _package_dir, m)
   r = transport(prompt_for(m))
@@ -85,15 +106,6 @@ def stub_ok(_prompt)
   }
 end
 
-@doc """
-stub_refused: a test transport that refuses everything.
-
-    generate_test(stub_refused, "pkg", mutant("d", "s", "f")).row.verdict #=> :refused
-"""
-def stub_refused(_prompt)
-  nil
-end
-
 test "a stubbed success returns a candidate and a priced row"
   r = generate_test(stub_ok, "pkg", mutant("doc", "def x", "the fault"))
   assert r.candidate ==
@@ -104,10 +116,26 @@ test "a stubbed success returns a candidate and a priced row"
 end
 
 test "a refused transport answers a nil candidate and a refused row"
-  r = generate_test(stub_refused, "pkg", mutant("doc", "def x", "the fault"))
+  r = generate_test(constantly(nil), "pkg", mutant("doc", "def x", "the fault"))
   assert r.candidate.nil?
   assert r.row.verdict == :refused
   assert r.row.cost_micros == 0
+end
+
+test "a usage map without model or tier prices as unknown and none"
+  r = generate_test(constantly({text: "t"}), "pkg", mutant("d", "s", "f"))
+  assert r ==
+    outcome("t", attempt("test-generation", "unknown", :none, :generated, 0, 0))
+  assert r.row.model == "unknown"
+  assert r.row.latency_ms == 0
+end
+
+test "an attempt row carries every priced field"
+  a = attempt("test-generation", "stub", :ergo, :generated, 10, 1)
+  assert a.model == "stub"
+  assert a.tier == :ergo
+  assert a.latency_ms == 1
+  assert outcome("c", a).row == a
 end
 
 test "the prompt carries the fault and the syntax rules"

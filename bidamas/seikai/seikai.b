@@ -15,11 +15,30 @@ worse than the row it replaces fails.
 """
 
 use("heni")
-use("kyohi", %i[clean? refusal])
+use("kyohi", %i[clean? kind refusal])
 use("retsu", %i[count_where size])
 
+@doc """
+eval_task: one task of the golden set: its hash, the prompt, the acceptance
+contract, the verdict a grader gave it and the kind of that grader.
+
+    eval_task("b3:a", "p", "c", :accepted, :human).gold_verdict #=> :accepted
+"""
 record eval_task(task_b3, prompt, contract, gold_verdict, gold_kind)
+
+@doc """
+golden: a golden set: the candidate rows and the refusals they carry as data.
+
+    golden([], []).refusals #=> []
+"""
 record golden(rows, refusals)
+
+@doc """
+score: a run graded against a golden set: the tasks it agreed on, the total,
+and the hash of every miss.
+
+    score(1, 2, ["b3:b"]).misses #=> ["b3:b"]
+"""
 record score(agreed, total, misses)
 
 @doc """
@@ -148,6 +167,40 @@ def ratchet_row(name, s)
       "seikai-total: #{name} #{to_s(s.total)}"
     ]
   )
+end
+
+test "the gold kinds are mechanical and human, and nothing else is one"
+  assert gold_kinds == %i[mechanical human]
+  assert gold_kind?(:mechanical) == true
+  assert gold_kind?(:human) == true
+  assert gold_kind?(:guessed) == false
+  assert gold_kind?(nil) == false
+end
+
+test "refusals name each duplicate, unlabelled and badly kinded row by kind"
+  assert refusals_of([]) == []
+  a = eval_task("b3:a", "p", "c", :accepted, :human)
+  assert refusals_of([a]) == []
+  kinds = map(
+    (r) -> kind(r),
+    refusals_of(
+      [
+        a,
+        a,
+        eval_task("b3:b", "p", "c", nil, :human),
+        eval_task("b3:c", "p", "c", :pass, :guessed)
+      ]
+    )
+  )
+  assert kinds == %i[seikai_duplicate seikai_unlabeled seikai_bad_kind]
+end
+
+test "a golden set built by hand keeps its rows and refusals"
+  t = eval_task("b3:a", "p", "c", :accepted, :human)
+  g = golden([t], [])
+  assert g.rows == [t]
+  assert clean?(g) == true
+  assert corpus([t]) == golden([t], [])
 end
 
 test "an empty corpus is ok and scores zero over zero"
