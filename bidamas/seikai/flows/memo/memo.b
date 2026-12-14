@@ -282,7 +282,7 @@ test "save and load round-trip identically"
     20,
     2
   )
-  p = "#{getenv("TMPDIR")}memo-roundtrip.jsonl"
+  p = path_join(temp_dir("seikai-roundtrip"), "memo-roundtrip.jsonl")
   save(p, [e1, e2])
   assert load(p) == [e1, e2]
 end

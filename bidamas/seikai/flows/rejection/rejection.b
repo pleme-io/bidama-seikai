@@ -173,7 +173,9 @@ end
 @doc """
 save: the table as an append-shaped JSONL file, the ledger's shape.
 
-    contains?(save("#{getenv("TMPDIR")}rej.jsonl", seed_table), "required_properties") rescue true #=> true
+    p = path_join(temp_dir("rejection-doc"), "rej.jsonl")
+    save(p, seed_table)
+    load(p) == seed_table #=> true
 """
 def save(path, table)
   table_save(path, table, to_json)
@@ -232,7 +234,7 @@ test "a learned rejection appends and save/load round-trips"
   r = rejection(:test_generation, "new-pattern", "a new reason", :pre_strip, 9)
   t = push(seed_table, r)
   assert size(t) == 3
-  p = "#{getenv("TMPDIR")}rej-roundtrip.jsonl"
+  p = path_join(temp_dir("seikai-roundtrip"), "rej-roundtrip.jsonl")
   save(p, t)
   assert load(p) == t
 end
