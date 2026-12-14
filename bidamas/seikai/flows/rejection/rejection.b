@@ -18,6 +18,7 @@ reconciliation close owns the writes.
 
 use("deeta", [:get_or])
 use("retsu", %i[first is_empty size])
+use("seikai/flows", %i[table_load table_save])
 
 @doc """
 rejection: one refused shape: the flow it belongs to (or :any), the pattern
@@ -185,7 +186,7 @@ save: the table as an append-shaped JSONL file, the ledger's shape.
     contains?(save("#{getenv("TMPDIR")}rej.jsonl", seed_table), "required_properties") rescue true #=> true
 """
 def save(path, table)
-  write_file(path, unlines([join_lines(map(to_json, table))]))
+  table_save(path, table)
 end
 
 @doc """
@@ -194,9 +195,7 @@ load: the table back from its file — an absent file answers an empty table.
     is_empty(load("/tmp/rej-absent.jsonl")) #=> true
 """
 def load(path)
-  contents = read_file(path) rescue ""
-  lines = filter((l) -> l != "", split(contents, line_break))
-  map(from_json, lines)
+  table_load(path)
 end
 
 test "the seed carries season 1's two paid lessons"

@@ -71,3 +71,22 @@ test "a flow record carries its output shape"
   f = flow(:x, 1, :manual, [], [], [], %i[a b])
   assert f.output_shape == %i[a b]
 end
+
+@doc """
+table_load: a JSON-lines table back from its file - an absent file answers
+an empty table (blind reads as nothing cached, never an error to survive).
+The one shape behind the memo and rejection tables (the duplicate-shape
+ratchet moved this group to one word).
+"""
+def table_load(path)
+  contents = read_file(path) rescue ""
+  lines = filter((l) -> l != "", split(contents, line_break))
+  map(from_json, lines)
+end
+
+@doc """
+table_save: a JSON-lines table to its file, one row per line.
+"""
+def table_save(path, table)
+  write_file(path, unlines([join_lines(map(to_json, table))]))
+end

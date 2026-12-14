@@ -18,6 +18,7 @@ use("kansuu", [:constantly])
 use("retsu", %i[first is_empty])
 use("seikai/flows/test_generation", %i[generate_test mutant outcome prompt_for])
 use("shomei", [:hash_message])
+use("seikai/flows", %i[table_load table_save])
 
 @doc """
 memo_key: what a cached generation is known by: the flow and its version,
@@ -173,7 +174,7 @@ ledger's shape.
     contains?(to_json(memo_entry(memo_key(:t, 1, 1, "b"), "c", :generated, 1, 1)), "artifact_ref") #=> true
 """
 def save(path, table)
-  write_file(path, unlines([join_lines(map(to_json, table))]))
+  table_save(path, table)
 end
 
 @doc """
@@ -183,9 +184,7 @@ load: the table back from its file — an absent file answers an empty table
     is_empty(load("/tmp/memo-absent.jsonl")) #=> true
 """
 def load(path)
-  contents = read_file(path) rescue ""
-  lines = filter((l) -> l != "", split(contents, line_break))
-  map(from_json, lines)
+  table_load(path)
 end
 
 @doc """
