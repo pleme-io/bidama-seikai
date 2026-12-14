@@ -15,8 +15,8 @@ worse than the row it replaces fails.
 """
 
 use("heni")
-use("kyohi", %i[clean? kind refusal])
-use("retsu", %i[count_where size])
+use("kyohi", %i[clean? refusal])
+use("retsu", %i[count_where first size])
 
 @doc """
 eval_task: one task of the golden set: its hash, the prompt, the acceptance
@@ -73,7 +73,7 @@ def refusals_of(rows)
   second(
     reduce(
       fn(acc, t)
-        seen = retsu::first(acc)
+        seen = first(acc)
         miss = if get(seen, t.task_b3).nil?
           if t.gold_verdict.nil?
             [
@@ -182,7 +182,7 @@ test "refusals name each duplicate, unlabelled and badly kinded row by kind"
   a = eval_task("b3:a", "p", "c", :accepted, :human)
   assert refusals_of([a]) == []
   kinds = map(
-    (r) -> kind(r),
+    (r) -> first(r),
     refusals_of(
       [
         a,
