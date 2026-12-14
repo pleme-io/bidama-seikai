@@ -132,10 +132,16 @@ diminishing-returns measurement: acceptance, cost and volume, batch over
 batch. Flattening deltas (both near their noise floor) are the typed
 graduation-or-saturate signal.
 
-    delta_between(slo_row(:t, 1, 1, 2, 10, {}), slo_row(:t, 2, 2, 4, 12, {})).accepted_delta #=> 1
+    marginal(1, 2, 2).cost_delta #=> 2
 """
 record marginal(accepted_delta, cost_delta, total_delta)
 
+@doc """
+delta_between: the marginal from one SLO row to the next, each field the
+current batch less the previous one.
+
+    delta_between(slo_row(:t, 1, 1, 2, 10, {}), slo_row(:t, 2, 2, 4, 12, {})).accepted_delta #=> 1
+"""
 def delta_between(prev, curr)
   marginal(
     curr.accepted - prev.accepted,
@@ -234,4 +240,31 @@ test "a control: reconcile never mutates the stores it was given"
   )
   reconcile(s0, b)
   assert s0 == empty_stores
+end
+
+test "count_verdict, count_junction and sum_costs each read one column of the rows"
+  rows = [
+    attempt("template", "sibling", :none, :generated, 0, 0),
+    attempt("bridge", "m", :ergo, :generated, 12, 3),
+    attempt("cache", "memo", :none, :memo_hit, 0, 0),
+    attempt("test-generation", "m", :ergo, :refused, 4, 1)
+  ]
+  assert count_verdict(:generated, rows) == 2
+  assert count_verdict(:memo_hit, rows) == 1
+  assert count_verdict(:escalated, rows) == 0
+  assert count_junction("bridge", rows) == 1
+  assert count_junction("nowhere", rows) == 0
+  assert sum_costs(rows) == 16
+  assert sum_costs([]) == 0
+end
+
+test "the stores hold what the close folds: exemplar files, memo stats and a marginal between rows"
+  s = stores([], [], [memo_stat("pfx:", 2)], [])
+  assert first(s.memo_stats).prefix == "pfx:"
+  assert first(s.memo_stats).calls == 2
+  e = exemplar_of("accepted text")
+  assert e.size == 13
+  assert e == exemplar_of("accepted text")
+  m = delta_between(slo_row(:t, 1, 3, 4, 20, {}), slo_row(:t, 2, 1, 4, 5, {}))
+  assert m == marginal(-2, -15, 0)
 end

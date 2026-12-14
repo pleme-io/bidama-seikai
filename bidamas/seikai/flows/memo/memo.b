@@ -10,14 +10,19 @@ reconciliation close owns the writes: every accepted generation records its
 hit, every version bump invalidates (superseded entries answer nil, never a
 stale artifact).
 
-    lookup(record_hit([], memo_entry(memo_key(:t, 1, 1, "b"), "c", :generated, 1, 1)), memo_key(:t, 1, 1, "b")).artifact_ref #=> "c"
+    lookup(push([], memo_entry(memo_key(:t, 1, 1, "b"), "c", :generated, 1, 1)), memo_key(:t, 1, 1, "b")).artifact_ref #=> "c"
 """
 
 use("deeta", [:get_or])
 use("kansuu", [:constantly])
-use("retsu", %i[first is_empty])
+use("retsu", %i[first is_empty push])
 use("seikai/flows/table", %i[table_load table_save])
-use("seikai/flows/test_generation", %i[generate_test mutant outcome prompt_for])
+
+use(
+  "seikai/flows/test_generation",
+  %i[generate_test mutant outcome prompt_for stub_ok]
+)
+
 use("shomei", [:hash_message])
 
 @doc """
@@ -66,15 +71,6 @@ def lookup(table, k)
     nil,
     table
   )
-end
-
-@doc """
-record_hit: one entry appended — the reconciliation close's write.
-
-    first(record_hit([], memo_entry(memo_key(:t, 1, 1, "b"), "c", :generated, 1, 1))) == memo_entry(memo_key(:t, 1, 1, "b"), "c", :generated, 1, 1) #=> true
-"""
-def record_hit(table, e)
-  append(table, [e])
 end
 
 @doc """
@@ -293,24 +289,29 @@ end
 
 test "newest wins: a re-recorded key shadows its past"
   k = memo_key(:t, 1, 1, "b")
-  table = record_hit(
-    record_hit([], memo_entry(k, "old", :generated, 1, 1)),
+  table = push(
+    push([], memo_entry(k, "old", :generated, 1, 1)),
     memo_entry(k, "new", :generated, 2, 2)
   )
   assert lookup(table, k).artifact_ref == "new"
 end
 
-@doc """
-stub_ok: re-exported for this level's tests — the no-spend transport.
+test "hit answers a fresh entry, and nil for an absent key or a superseded one"
+  k = memo_key(:t, 1, 1, "b")
+  e = memo_entry(k, "c", :generated, 1, 1)
+  assert hit([e], k, 1, 1) == e
+  assert hit([e], memo_key(:t, 1, 1, "other"), 1, 1).nil?
+  assert hit([e], k, 2, 1).nil?
+  assert hit([e], k, 1, 2).nil?
+end
 
-    stub_ok("p")[:cost_micros] #=> 10
-"""
-def stub_ok(_prompt)
-  {
-    text: join_lines(["test \"the behavior\"", "  assert true", "end"]),
-    model: "stub",
-    tier: :ergo,
-    cost_micros: 10,
-    latency_ms: 1
-  }
+test "an entry's JSON line names every field and reads back through word_of"
+  e = memo_entry(memo_key(:test_generation, 3, 4, "b3"), "ref", :memo_hit, 7, 9)
+  line = to_json(e)
+  assert contains?(line, "\"verdict\":\"memo_hit\"")
+  assert contains?(line, "\"input_b3\":\"b3\"")
+  assert from_json(line) == e
+  assert from_json(line).verdict == :memo_hit
+  assert word_of("refused") == :refused
+  assert word_of("exotic_flow") == "exotic_flow"
 end

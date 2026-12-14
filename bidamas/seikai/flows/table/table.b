@@ -26,7 +26,28 @@ end
 @doc """
 table_save: a table to its file through the package's own writer, one
 row per line; the lines the reader filters on load are the ones written.
+
+    p = path_join(temp_dir("table-doc"), "t.jsonl")
+    table_save(p, [{n: 1}, {n: 2}], json_stringify)
+    map((r) -> r["n"], table_load(p, json_read)) #=> [1, 2]
 """
 def table_save(path, table, write_line)
   write_file(path, unlines([join_lines(map(write_line, table))]))
+end
+
+test "a saved table loads back row for row through the package's own reader"
+  p = path_join(temp_dir("table-test"), "rows.jsonl")
+  rows = [{name: "a", n: 1}, {name: "b", n: 2}]
+  table_save(p, rows, json_stringify)
+  back = table_load(p, json_read)
+  assert map((r) -> r["name"], back) == %w[a b]
+  assert map((r) -> r["n"], back) == [1, 2]
+end
+
+test "an absent file loads as an empty table and an empty save writes no row"
+  d = temp_dir("table-empty")
+  assert is_empty(table_load(path_join(d, "absent.jsonl"), json_read))
+  p = path_join(d, "empty.jsonl")
+  table_save(p, [], json_stringify)
+  assert is_empty(table_load(p, json_read))
 end

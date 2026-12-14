@@ -105,3 +105,10 @@ test "a control: an empty target list never finds"
   assert sibling_exists?("a", []).nil?
   assert size([]) == 0
 end
+
+test "render_from answers the rendered text now, and nil when the engine renders nothing for the item"
+  t = sibling_target(:go, %w[a b], {"a" => "rendered a"})
+  assert render_from(t, "a") == "rendered a"
+  assert render_from(t, "b").nil?
+  assert render_from(t, "z").nil?
+end

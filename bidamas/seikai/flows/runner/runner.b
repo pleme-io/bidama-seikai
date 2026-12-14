@@ -33,7 +33,7 @@ use(
   %i[cascade_position_for render_from sibling_exists? sibling_target]
 )
 
-use("seikai/flows/test_generation", %i[attempt mutant prompt_for])
+use("seikai/flows/test_generation", %i[attempt mutant prompt_for stub_ok])
 
 @doc """
 hard_row: one hardened turn's priced row — the v1 attempt beside its
@@ -64,16 +64,22 @@ def hardened_prompt(m, exemplar_context, strip_lines)
   with_context = if is_empty(exemplar_context)
     sections
   else
-    append(sections, [unlines([join_lines(exemplar_context)])])
+    append(sections, [sections_join(exemplar_context)])
   end
   with_strip = if is_empty(strip_lines)
     with_context
   else
-    append(with_context, [unlines([join_lines(strip_lines)])])
+    append(with_context, [sections_join(strip_lines)])
   end
-  unlines([join_lines(with_strip)])
+  sections_join(with_strip)
 end
 
+@doc """
+sections_join: prompt sections as one text, a line each, ending in a line
+break.
+
+    sections_join(["a", "b"]) #=> "a\nb\n"
+"""
 def sections_join(sections)
   unlines([join_lines(sections)])
 end
@@ -126,6 +132,14 @@ def generate_hardened(
   end
 end
 
+@doc """
+escalate_check: the rejection rung of a turn that no sibling renders: a
+dead-end class in the library escalates as a nil candidate and a :refused
+row with no transport call; otherwise the turn moves on to `memo_check`
+with the live patterns as pre-strip lines.
+
+    escalate_check(constantly(nil), [], [], 1, 1, "pkg", mutant("d", "s", "f"), :generated).hard.row.junction #=> "test-generation"
+"""
 def escalate_check(
   transport,
   rejection_table,
@@ -156,6 +170,14 @@ def escalate_check(
   end
 end
 
+@doc """
+memo_check: the memo and transport rungs of a turn: a fresh memo hit for
+the hardened prompt answers the cached artifact as :cache for zero cost;
+a miss consults the transport, whose answer is :generated at the position
+the earlier rungs decided, and whose nil is a :refused row.
+
+    memo_check(stub_ok, [], [], 1, 1, "pkg", mutant("d", "s", "f"), :bridge).hard.position #=> :bridge
+"""
 def memo_check(
   transport,
   memo_table,
@@ -204,21 +226,39 @@ def memo_check(
 end
 
 @doc """
+batch_item: one item of a batch: the key the sibling guard looks up and the
+mutant the turn must kill.
+
+    batch_item("a", mutant("d", "s", "f")).item_key #=> "a"
+"""
+record batch_item(item_key, m)
+
+@doc """
+item_of: a batch item from its key and the mutant's doc, source and fault
+texts.
+
+    item_of("a", "d", "s", "f").m.fault_text #=> "f"
+"""
+def item_of(item_key, doc_text, source_text, fault_text)
+  batch_item(item_key, mutant(doc_text, source_text, fault_text))
+end
+
+@doc """
+batch_turns: a batch's generation phase answered: every turn's hard_outcome
+in item order, beside the batch_result the reconciliation close consumes.
+
+    batch_turns([], batch_result(:t, 0, [], [], "p", [])).outcomes #=> []
+"""
+record batch_turns(outcomes, result)
+
+@doc """
 run_batch: the batch driver's generation phase — every item through the
 hardened turn, the outcomes collected beside the batch_result the
 reconciliation close consumes (gates and landing stay the caller's: they
 touch repos; this stays pure).
 
-    size(run_batch(constantly(nil), [], [], [], 1, 1, "pkg", [item_of("a", "d", "s", "f")]).outcomes) == 1
+    size(run_batch(constantly(nil), [], [], [], 1, 1, "pkg", [item_of("a", "d", "s", "f")]).outcomes) #=> 1
 """
-record batch_item(item_key, m)
-
-def item_of(item_key, doc_text, source_text, fault_text)
-  batch_item(item_key, mutant(doc_text, source_text, fault_text))
-end
-
-record batch_turns(outcomes, result)
-
 def run_batch(
   transport,
   rejection_table,
@@ -252,21 +292,11 @@ def run_batch(
   )
 end
 
-def stub_transport(_p)
-  {
-    text: join_lines(["test \"the behavior\"", "  assert true", "end"]),
-    model: "stub",
-    tier: :ergo,
-    cost_micros: 10,
-    latency_ms: 1
-  }
-end
-
 test "a sibling that renders now answers template and never calls the transport"
   calls = [0]
   counting = fn(p)
     set!(calls, [first(calls) + 1])
-    stub_transport(p)
+    stub_ok(p)
   end
   targets = [
     sibling_target(:go, ["item-a"], {"item-a" => "the rendered artifact"})
@@ -291,7 +321,7 @@ end
 test "a broken sibling engine bridges: the row says so"
   targets = [sibling_target(:go, ["item-a"], {})]
   r = generate_hardened(
-    stub_transport,
+    stub_ok,
     [],
     [],
     targets,
@@ -309,7 +339,7 @@ test "a dead-end rejection escalates: nil candidate, refused row, no transport"
   calls = [0]
   counting = fn(p)
     set!(calls, [first(calls) + 1])
-    stub_transport(p)
+    stub_ok(p)
   end
   table = [
     rejection(
@@ -349,13 +379,13 @@ test "a memo hit answers cache with zero cost and no transport"
   calls = [0]
   counting = fn(p)
     set!(calls, [first(calls) + 1])
-    stub_transport(p)
+    stub_ok(p)
   end
   m = mutant("d", "s", "f")
   strip = pre_strip_instructions(consult([], :test_generation, prompt_for(m)))
   p = hardened_prompt(m, [], strip)
   k = key_of(:test_generation, 1, 1, p)
-  table = [memo_entry_of(k, "cached artifact")]
+  table = [memo_entry(k, "cached artifact", :generated, 25, 1)]
   r = generate_hardened(counting, [], table, [], 1, 1, "pkg", "z", m)
   assert r.candidate == "cached artifact"
   assert r.hard.position == :cache
@@ -363,17 +393,9 @@ test "a memo hit answers cache with zero cost and no transport"
   assert first(calls) == 0
 end
 
-def memo_entry_of(k, artifact)
-  memo_entry_record(k, artifact)
-end
-
-def memo_entry_record(k, artifact)
-  memo_entry(k, artifact, :generated, 25, 1)
-end
-
 test "run_batch folds every turn into a reconciliation-ready result"
   r = run_batch(
-    stub_transport,
+    stub_ok,
     [],
     [],
     [],
@@ -389,7 +411,7 @@ end
 
 test "a control: an unknown item with empty stores is a plain generation"
   r = generate_hardened(
-    stub_transport,
+    stub_ok,
     [],
     [],
     [],
@@ -401,4 +423,78 @@ test "a control: an unknown item with empty stores is a plain generation"
   )
   assert r.hard.position == :generated
   assert r.hard.row.cost_micros == 10
+end
+
+test "escalate_check refuses a dead-end class without the transport, and hands a live pattern to the prompt"
+  calls = cell(0)
+  counting = fn(p)
+    cell_put(calls, cell_get(calls) + 1)
+    stub_ok(p)
+  end
+  dead = [rejection(:test_generation, "x", "gone", :escalate, 1)]
+  r = escalate_check(
+    counting,
+    dead,
+    [],
+    1,
+    1,
+    "pkg",
+    mutant("d", "s", "f"),
+    :bridge
+  )
+  assert r.candidate.nil?
+  assert r.hard ==
+    hard_row(attempt("escalate", "none", :none, :refused, 0, 0), :bridge)
+  assert cell_get(calls) == 0
+  live = [rejection(:test_generation, "fault", "never this", :pre_strip, 1)]
+  ok = escalate_check(
+    counting,
+    live,
+    [],
+    1,
+    1,
+    "pkg",
+    mutant("d", "s", "fault"),
+    :generated
+  )
+  assert ok.hard.row.verdict == :generated
+  assert cell_get(calls) == 1
+end
+
+test "memo_check answers a hit as cache, a miss through the transport at its position, and a nil transport as refused"
+  m = mutant("d", "s", "f")
+  k = key_of(:test_generation, 1, 1, hardened_prompt(m, [], ["strip"]))
+  table = [memo_entry(k, "cached", :generated, 25, 1)]
+  hit = memo_check(constantly(nil), table, ["strip"], 1, 1, "pkg", m, :bridge)
+  assert hit ==
+    hard_outcome(
+      "cached",
+      hard_row(attempt("cache", "memo", :none, :memo_hit, 0, 0), :cache)
+    )
+  miss = memo_check(stub_ok, table, [], 1, 1, "pkg", m, :bridge)
+  assert miss.hard.position == :bridge
+  assert miss.hard.row.cost_micros == 10
+  refused = memo_check(constantly(nil), [], [], 1, 1, "pkg", m, :generated)
+  assert refused.candidate.nil?
+  assert refused.hard.row.verdict == :refused
+end
+
+test "a batch keeps its items in order and its turns beside the result"
+  items = [
+    item_of("a", "d", "s", "f"),
+    batch_item("b", mutant("d2", "s2", "f2"))
+  ]
+  assert first(items) == batch_item("a", mutant("d", "s", "f"))
+  r = run_batch(stub_ok, [], [], [], 1, 1, "pkg", items)
+  assert r == batch_turns(r.outcomes, r.result)
+  assert r.result.flow_id == :test_generation
+  assert map((o) -> o.hard.position, r.outcomes) == %i[generated generated]
+end
+
+test "sections_join lays each section on its own line, and the hardened prompt is built from it"
+  assert sections_join(%w[one two]) == unlines(%w[one two])
+  assert sections_join([]) == line_break
+  m = mutant("d", "s", "f")
+  assert hardened_prompt(m, ["ctx"], []) ==
+    sections_join([prompt_for(m), sections_join(["ctx"])])
 end

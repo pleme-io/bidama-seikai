@@ -17,7 +17,7 @@ reconciliation close owns the writes.
 """
 
 use("deeta", [:get_or])
-use("retsu", %i[first is_empty size])
+use("retsu", %i[first is_empty push size])
 use("seikai/flows/table", %i[table_load table_save])
 
 @doc """
@@ -115,16 +115,6 @@ should run; a typed decision replaces it.
 """
 def must_escalate?(matches)
   not is_empty(filter((r) -> r.action == :escalate, matches))
-end
-
-@doc """
-learn: one rejection appended — the reconciliation close's write after a
-gate refuses a shape.
-
-    size(learn(seed_table(), rejection(:t, "p", "r", :pre_strip, 2))) == 3
-"""
-def learn(table, r)
-  append(table, [r])
 end
 
 @doc """
@@ -238,9 +228,9 @@ test "pre-strip instructions name the pattern and the reason"
   assert contains?(first(lines), "positional")
 end
 
-test "learn appends and save/load round-trips"
+test "a learned rejection appends and save/load round-trips"
   r = rejection(:test_generation, "new-pattern", "a new reason", :pre_strip, 9)
-  t = learn(seed_table, r)
+  t = push(seed_table, r)
   assert size(t) == 3
   p = "#{getenv("TMPDIR")}rej-roundtrip.jsonl"
   save(p, t)
@@ -252,4 +242,21 @@ test "a control: an empty library never consults"
     consult([], :any, "required_properties akeyless_producer_mongo")
   )
   assert must_escalate?([]) == false
+end
+
+test "applies_to scopes a rejection to its own flow, or to every flow under :any"
+  own = rejection(:sdk_delta_regen, "p", "r", :pre_strip, 1)
+  assert applies_to(own, :sdk_delta_regen)
+  assert not applies_to(own, :test_generation)
+  assert applies_to(rejection(:any, "p", "r", :escalate, 1), :test_generation)
+end
+
+test "a rejection's JSON line reads back through word_of, keywords and all"
+  r = rejection(:integration_modernization, "pat", "why", :escalate, 5)
+  line = to_json(r)
+  assert contains?(line, "\"action\":\"escalate\"")
+  assert from_json(line) == r
+  assert from_json(line).flow_id == :integration_modernization
+  assert word_of("any") == :any
+  assert word_of("not_a_word") == "not_a_word"
 end
