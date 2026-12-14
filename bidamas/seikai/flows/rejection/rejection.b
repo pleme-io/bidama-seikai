@@ -186,7 +186,7 @@ save: the table as an append-shaped JSONL file, the ledger's shape.
     contains?(save("#{getenv("TMPDIR")}rej.jsonl", seed_table), "required_properties") rescue true #=> true
 """
 def save(path, table)
-  table_save(path, table)
+  table_save(path, table, to_json)
 end
 
 @doc """
@@ -195,7 +195,7 @@ load: the table back from its file — an absent file answers an empty table.
     is_empty(load("/tmp/rej-absent.jsonl")) #=> true
 """
 def load(path)
-  table_load(path)
+  table_load(path, from_json)
 end
 
 test "the seed carries season 1's two paid lessons"

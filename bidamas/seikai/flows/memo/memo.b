@@ -174,7 +174,7 @@ ledger's shape.
     contains?(to_json(memo_entry(memo_key(:t, 1, 1, "b"), "c", :generated, 1, 1)), "artifact_ref") #=> true
 """
 def save(path, table)
-  table_save(path, table)
+  table_save(path, table, to_json)
 end
 
 @doc """
@@ -184,7 +184,7 @@ load: the table back from its file — an absent file answers an empty table
     is_empty(load("/tmp/memo-absent.jsonl")) #=> true
 """
 def load(path)
-  table_load(path)
+  table_load(path, from_json)
 end
 
 @doc """
