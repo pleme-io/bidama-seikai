@@ -18,7 +18,7 @@ reconciliation close owns the writes.
 
 use("deeta", [:get_or])
 use("retsu", %i[first is_empty size])
-use("seikai/flows", %i[table_load table_save])
+use("seikai/flows/table", %i[table_load table_save])
 
 @doc """
 rejection: one refused shape: the flow it belongs to (or :any), the pattern

@@ -18,7 +18,7 @@ use("kansuu", [:constantly])
 use("retsu", %i[first is_empty])
 use("seikai/flows/test_generation", %i[generate_test mutant outcome prompt_for])
 use("shomei", [:hash_message])
-use("seikai/flows", %i[table_load table_save])
+use("seikai/flows/table", %i[table_load table_save])
 
 @doc """
 memo_key: what a cached generation is known by: the flow and its version,
