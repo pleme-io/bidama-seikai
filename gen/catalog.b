@@ -1,5 +1,8 @@
 use("mokuroku", %i[catalog_of registered_only render_markdown])
 
+@doc """
+main: Writes the catalogue from the packages in the lock.
+"""
 def main()
   manifest = json_get(json_parse(read_file("Bluefile.lock")), :manifest)
   catalog = json_get(manifest, :catalog)
