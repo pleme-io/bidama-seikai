@@ -17,6 +17,9 @@ use("kyohi", [:clean?])
 use("retsu", [:size])
 use("seikai", %i[corpus eval_task])
 
+@doc """
+pilot2: The tasks of the second pilot, with what each must show.
+"""
 def pilot2()
   corpus(
     [
